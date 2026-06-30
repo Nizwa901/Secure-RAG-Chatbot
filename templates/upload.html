@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Upload - Secure RAG Chatbot</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', sans-serif;
+        }
+
+        body {
+            min-height: 100vh;
+            background: linear-gradient(135deg, #e0eafc, #cfdef3);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .glass-card {
+            background: rgba(255, 255, 255, 0.6);
+            backdrop-filter: blur(15px);
+            border-radius: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.8);
+            padding: 40px;
+            width: 500px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+        }
+
+        h2 {
+            text-align: center;
+            color: #2d3748;
+            margin-bottom: 10px;
+            font-size: 24px;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: #4a5568;
+            margin-bottom: 30px;
+            font-size: 14px;
+        }
+
+        .upload-area {
+            border: 2px dashed #667eea;
+            border-radius: 15px;
+            padding: 40px;
+            text-align: center;
+            background: rgba(255,255,255,0.4);
+            margin-bottom: 20px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .upload-area:hover {
+            background: rgba(255,255,255,0.7);
+            border-color: #764ba2;
+        }
+
+        .upload-icon {
+            font-size: 48px;
+            margin-bottom: 10px;
+        }
+
+        .upload-text {
+            color: #4a5568;
+            font-size: 14px;
+            margin-bottom: 5px;
+        }
+
+        .upload-hint {
+            color: #a0aec0;
+            font-size: 12px;
+        }
+
+        input[type="file"] {
+            display: none;
+        }
+
+        /* File list */
+        .file-list {
+            margin-bottom: 20px;
+        }
+
+        .file-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: rgba(255,255,255,0.7);
+            border-radius: 10px;
+            padding: 10px 14px;
+            margin-bottom: 8px;
+            font-size: 13px;
+            color: #2d3748;
+        }
+
+        .file-item-name {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .file-remove {
+            background: none;
+            border: none;
+            color: #e53e3e;
+            cursor: pointer;
+            font-size: 16px;
+            padding: 0;
+            width: auto;
+            margin: 0;
+        }
+
+        button {
+            width: 100%;
+            padding: 12px;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-size: 16px;
+            cursor: pointer;
+            margin-bottom: 12px;
+        }
+
+        button:hover {
+            opacity: 0.9;
+        }
+
+        .back-btn {
+            background: rgba(255,255,255,0.7);
+            color: #667eea;
+            border: 1px solid #667eea;
+        }
+
+        .message {
+            text-align: center;
+            margin-top: 10px;
+            font-size: 14px;
+        }
+
+        .success { color: green; }
+        .error { color: red; }
+
+        /* Progress bar */
+        .progress-bar {
+            width: 100%;
+            height: 6px;
+            background: rgba(255,255,255,0.5);
+            border-radius: 3px;
+            margin-bottom: 16px;
+            display: none;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            border-radius: 3px;
+            width: 0%;
+            transition: width 0.3s;
+        }
+    </style>
+</head>
+<body>
+    <div class="glass-card">
+        <h2>📄 Upload Documents</h2>
+        <p class="subtitle">Upload multiple PDF or TXT files to chat with!</p>
+
+        <!-- Upload area -->
+        <div class="upload-area" onclick="document.getElementById('file').click()">
+            <div class="upload-icon">📁</div>
+            <div class="upload-text">Click to select files</div>
+            <div class="upload-hint">PDF and TXT files supported • Multiple files allowed</div>
+        </div>
+
+        <!-- Hidden file input - multiple allowed! -->
+        <input type="file" id="file" accept=".pdf,.txt" multiple
+            onchange="showSelectedFiles()"/>
+
+        <!-- Selected files list -->
+        <div class="file-list" id="file-list"></div>
+
+        <!-- Progress bar -->
+        <div class="progress-bar" id="progress-bar">
+            <div class="progress-fill" id="progress-fill"></div>
+        </div>
+
+        <button onclick="uploadFiles()">Upload All 📤</button>
+        <button class="back-btn" onclick="window.location.href='/chat'">← Back to Chat</button>
+
+        <p class="message" id="message"></p>
+    </div>
+
+    <script>
+        const token = localStorage.getItem("token");
+        const csrfToken = localStorage.getItem("csrf_token");
+        const role = localStorage.getItem("role");
+
+        // If not logged in - go to login
+        if (!token) {
+            window.location.href = "/";
+        }
+
+        // If not admin - go back to chat!
+        if (role !== "admin") {
+            alert("Access denied! Only admins can upload files!");
+            window.location.href = "/chat";
+        }
+
+        // Show selected files in list
+        function showSelectedFiles() {
+            const files = document.getElementById("file").files;
+            const fileList = document.getElementById("file-list");
+            fileList.innerHTML = "";
+
+            for (let i = 0; i < files.length; i++) {
+                const file = files[i];
+                const icon = file.name.endsWith(".pdf") ? "📄" : "📝";
+                fileList.innerHTML += `
+                    <div class="file-item">
+                        <div class="file-item-name">
+                            <span>${icon}</span>
+                            <span>${file.name}</span>
+                        </div>
+                        <span style="color:#a0aec0; font-size:11px;">
+                            ${(file.size / 1024).toFixed(1)} KB
+                        </span>
+                    </div>
+                `;
+            }
+        }
+
+        // Upload all files
+        async function uploadFiles() {
+            const files = document.getElementById("file").files;
+            const msg = document.getElementById("message");
+            const progressBar = document.getElementById("progress-bar");
+            const progressFill = document.getElementById("progress-fill");
+
+            if (files.length === 0) {
+                msg.className = "message error";
+                msg.innerText = "Please select at least one file!";
+                return;
+            }
+
+            // Show progress bar
+            progressBar.style.display = "block";
+            progressFill.style.width = "0%";
+
+            const formData = new FormData();
+            for (let i = 0; i < files.length; i++) {
+                formData.append("file", files[i]);
+            }
+
+            try {
+                // Animate progress bar
+                progressFill.style.width = "30%";
+
+                const response = await fetch("/upload-doc", {
+                    method: "POST",
+                    headers: {
+                        "Authorization": "Bearer " + token,
+                        "X-CSRF-TOKEN": csrfToken
+                    },
+                    body: formData
+                });
+
+                progressFill.style.width = "100%";
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    msg.className = "message success";
+                    msg.innerText = "✅ " + data.message;
+                    if (data.failed && data.failed.length > 0) {
+                        msg.innerText += " | ❌ Failed: " + data.failed.join(", ");
+                    }
+                    // Clear file list
+                    document.getElementById("file-list").innerHTML = "";
+                } else {
+                    msg.className = "message error";
+                    msg.innerText = "❌ " + data.error;
+                }
+            } catch(err) {
+                console.log("Error:", err);
+                msg.className = "message error";
+                msg.innerText = "❌ Upload failed!";
+            }
+
+            // Hide progress bar after 2 seconds
+            setTimeout(() => {
+                progressBar.style.display = "none";
+                progressFill.style.width = "0%";
+            }, 2000);
+        }
+    </script>
+</body>
+</html>

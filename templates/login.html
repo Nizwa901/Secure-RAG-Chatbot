@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Login - Secure RAG Chatbot</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', sans-serif;
+        }
+
+        body {
+            min-height: 100vh;
+            background: linear-gradient(135deg, #e0eafc, #cfdef3);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .glass-card {
+            background: rgba(255, 255, 255, 0.6);
+            backdrop-filter: blur(15px);
+            border-radius: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.8);
+            padding: 40px;
+            width: 380px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+        }
+
+        h2 {
+            text-align: center;
+            color: #2d3748;
+            margin-bottom: 30px;
+            font-size: 24px;
+        }
+
+        input {
+            width: 100%;
+            padding: 12px 16px;
+            margin-bottom: 16px;
+            border: 1px solid rgba(255,255,255,0.8);
+            border-radius: 10px;
+            background: rgba(255,255,255,0.7);
+            font-size: 15px;
+            color: #2d3748;
+            outline: none;
+        }
+
+        input:focus {
+            border: 1px solid #667eea;
+            background: rgba(255,255,255,0.9);
+        }
+
+        button {
+            width: 100%;
+            padding: 12px;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-size: 16px;
+            cursor: pointer;
+            margin-bottom: 12px;
+        }
+
+        button:hover {
+            opacity: 0.9;
+        }
+
+        .message {
+            text-align: center;
+            margin-top: 10px;
+            color: red;
+            font-size: 14px;
+        }
+
+        .link {
+            text-align: center;
+            margin-top: 16px;
+            font-size: 14px;
+            color: #4a5568;
+        }
+
+        .link a {
+            color: #667eea;
+            text-decoration: none;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+    <div class="glass-card">
+        <h2>🔐 Secure RAG Chatbot</h2>
+
+        <input type="text" id="username" placeholder="Username" />
+        <input type="password" id="password" placeholder="Password" />
+
+        <button onclick="login()">Login</button>
+
+        <p class="message" id="message"></p>
+
+        <div class="link">
+            Don't have an account?
+            <a href="/register">Register here</a>
+        </div>
+    </div>
+
+    <script>
+        async function login() {
+            const username = document.getElementById("username").value;
+            const password = document.getElementById("password").value;
+
+            const response = await fetch("/auth/login", {
+                method: "POST",
+                headers: {"Content-Type": "application/json"},
+                body: JSON.stringify({username, password})
+            });
+
+            const data = await response.json();
+
+            if (response.ok) {
+                // Save token, username, role and user_id
+                localStorage.setItem("token", data.token);
+                localStorage.setItem("username", data.username);
+                localStorage.setItem("role", data.role);
+                localStorage.setItem("user_id", data.user_id);
+
+                // Extract CSRF value from JWT token
+                const tokenParts = data.token.split(".");
+                const tokenPayload = JSON.parse(atob(tokenParts[1]));
+                const csrfToken = tokenPayload.csrf;
+                localStorage.setItem("csrf_token", csrfToken);
+
+                window.location.href = "/chat";
+            } else {
+                document.getElementById("message").innerText = data.error;
+            }
+        }
+    </script>
+</body>
+</html>
